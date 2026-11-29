@@ -1,0 +1,303 @@
+/* Pulsework AI — Create Task | Sage & Cream */
+body:has(.pw-create),
+#root:has(.pw-create) {
+  background: #f6f5ed !important;
+  background-image: none !important;
+}
+.pw-workspace.pw-create {
+  --cream: #f6f5ed;
+  --sage: #dce5d9;
+  --accent: #8ba58d;
+  --forest: #476451;
+  --ink: #24382d;
+  min-height: 100vh;
+  width: 100%;
+  padding: 36px 5% 60px;
+  background:
+    radial-gradient(ellipse at 95% 0%, #dce5d9, transparent 45%), #f6f5ed !important;
+  color: var(--ink) !important;
+  color-scheme: light;
+  font-family: "DM Sans", sans-serif;
+  font-size: 14px;
+}
+.pw-create,
+.pw-create * {
+  box-sizing: border-box;
+}
+.pw-create .pw-create-wrap {
+  max-width: 1150px;
+  margin: 0 auto;
+}
+.pw-create a {
+  text-decoration: none;
+}
+.pw-create .pw-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--forest);
+  font-weight: 600;
+  transition: transform 0.2s;
+}
+.pw-create .pw-back:hover {
+  transform: translateX(-4px);
+}
+.pw-create .pw-heading {
+  position: relative;
+  display: block;
+  padding: 32px 0 26px;
+  background: none;
+  border: 0;
+  min-height: 0;
+}
+.pw-create .pw-kicker {
+  color: var(--forest);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 2px;
+}
+.pw-create .pw-heading h1 {
+  color: var(--ink);
+  font-size: clamp(30px, 4vw, 48px);
+  letter-spacing: -1.8px;
+  line-height: 1.15;
+  margin: 12px 0;
+}
+.pw-create .pw-heading h1 span {
+  color: var(--accent);
+}
+.pw-create p,
+.pw-create small {
+  color: var(--forest);
+  line-height: 1.65;
+}
+.pw-create .pw-form-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+  gap: 22px;
+  align-items: start;
+}
+.pw-create .pw-stack {
+  display: grid;
+  gap: 22px;
+  min-width: 0;
+}
+.pw-create .pw-card {
+  background: #fffefa !important;
+  color: var(--ink);
+  border: 1px solid var(--sage);
+  border-radius: 22px;
+  padding: 28px;
+  min-width: 0;
+  box-shadow: 0 8px 30px #24382d09;
+  animation: pwCreateEnter 0.45s ease both;
+  transition:
+    box-shadow 0.25s,
+    border-color 0.25s;
+}
+.pw-create .pw-card:hover {
+  border-color: var(--accent);
+  box-shadow: 0 12px 35px #24382d12;
+}
+.pw-create .pw-card h2 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 19px;
+  font-weight: 700;
+  color: var(--ink);
+  margin: 0 0 24px;
+}
+.pw-create .pw-card h2 svg {
+  color: var(--forest);
+  flex-shrink: 0;
+}
+.pw-create h3 {
+  font-size: 15px;
+  margin: 18px 0 12px;
+  color: var(--ink);
+}
+.pw-create .pw-field {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 19px;
+  font-weight: 600;
+  color: var(--ink);
+  min-width: 0;
+}
+.pw-create input,
+.pw-create select,
+.pw-create textarea {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  font: inherit;
+  font-weight: 400;
+  color: var(--ink) !important;
+  background: #f6f5ed !important;
+  border: 1px solid #cbd8ca !important;
+  border-radius: 11px;
+  padding: 13px;
+  outline: none;
+  box-shadow: none;
+  transition:
+    border-color 0.2s,
+    box-shadow 0.2s,
+    background 0.2s;
+}
+.pw-create input:focus,
+.pw-create select:focus,
+.pw-create textarea:focus {
+  border-color: var(--forest) !important;
+  box-shadow: 0 0 0 4px #8ba58d30 !important;
+  background: #fffefa !important;
+}
+.pw-create input::placeholder,
+.pw-create textarea::placeholder {
+  color: #687b6c !important;
+  opacity: 1;
+}
+.pw-create select option {
+  color: var(--ink);
+  background: #fffefa;
+}
+.pw-create textarea {
+  resize: vertical;
+  min-height: 120px;
+}
+.pw-create .pw-two {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+.pw-create .pw-inline {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+.pw-create button {
+  font: inherit;
+  cursor: pointer;
+}
+.pw-create .pw-inline button {
+  display: grid;
+  place-items: center;
+  padding: 12px;
+  border: 1px solid var(--sage);
+  border-radius: 10px;
+  background: #f6f5ed;
+  color: #a13c36;
+}
+.pw-create .pw-primary,
+.pw-create .pw-secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  padding: 13px 22px;
+  border-radius: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+  transition:
+    transform 0.2s,
+    background 0.2s,
+    box-shadow 0.2s;
+}
+.pw-create .pw-primary {
+  background: #476451 !important;
+  color: white !important;
+  border: 1px solid #476451 !important;
+  box-shadow: 0 6px 18px #47645125;
+}
+.pw-create .pw-primary:hover {
+  background: #24382d !important;
+  transform: translateY(-2px);
+}
+.pw-create .pw-secondary {
+  background: #dce5d9 !important;
+  color: #24382d !important;
+  border: 1px solid #cbd8ca !important;
+}
+.pw-create .pw-secondary:hover {
+  background: #cbd8ca !important;
+  transform: translateY(-2px);
+}
+.pw-create button:focus-visible,
+.pw-create a:focus-visible {
+  outline: 2px solid var(--forest);
+  outline-offset: 3px;
+}
+.pw-create .pw-upload {
+  margin-top: 24px;
+  margin-bottom: 0;
+  padding: 18px;
+  border: 1px dashed var(--accent);
+  border-radius: 14px;
+  background: #dce5d940;
+  overflow-wrap: anywhere;
+}
+.pw-create input[type="file"]::file-selector-button {
+  border: 0;
+  border-radius: 7px;
+  padding: 8px 12px;
+  margin-right: 10px;
+  background: var(--sage);
+  color: var(--ink);
+  cursor: pointer;
+}
+.pw-create .pw-form-actions {
+  grid-column: 1/-1;
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 18px;
+  border: 1px solid var(--sage);
+  border-radius: 16px;
+  background: #fffefa;
+}
+.pw-create .pw-error,
+.pw-create [role="alert"] {
+  color: #a13c36 !important;
+}
+@keyframes pwCreateEnter {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+@media (max-width: 760px) {
+  .pw-workspace.pw-create {
+    padding: 24px 4%;
+  }
+  .pw-create .pw-form-grid {
+    grid-template-columns: 1fr;
+  }
+  .pw-create .pw-card {
+    padding: 20px;
+  }
+}
+@media (max-width: 480px) {
+  .pw-create .pw-two {
+    grid-template-columns: 1fr;
+    gap: 0;
+  }
+  .pw-create .pw-form-actions > a,
+  .pw-create .pw-form-actions > button {
+    flex: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pw-create *,
+  .pw-create *::before,
+  .pw-create *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
