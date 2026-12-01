@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import {
   LayoutDashboard,
@@ -19,7 +19,8 @@ import {
   ChevronRight,
   Trash2,
 } from "lucide-react";
-import { getTasks, saveTasks, statuses } from "./taskStore";
+import { statuses } from "./taskStore";
+import api from "../lib/axios";
 import "./Dashboard.css";
 const menu = [
   ["Overview", LayoutDashboard],
@@ -35,7 +36,9 @@ const dateKey = (d) =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 export default function Dashboard() {
   const navigate = useNavigate();
-  const [tasks, setTasks] = useState(getTasks);
+  const [tasks, setTasks] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState(false);
   const [tab, setTab] = useState("Overview");
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState("All");
@@ -51,12 +54,74 @@ export default function Dashboard() {
   });
   const [event, setEvent] = useState("");
   const [error, setError] = useState("");
-  const update = (next) => {
+  const normalize = (task) => ({
+    ...task,
+    id: task._id,
+    dueDate: task.dueDate ? task.dueDate.slice(0, 10) : "",
+    priority: task.priority || "Medium",
+  });
+  const logout = () => {
+    localStorage.removeItem("token");
+    localStorage.removeItem("user");
+    navigate("/login", { replace: true });
+  };
+  const auth = () => ({
+    headers: { Authorization: `Bearer ${localStorage.getItem("token")}` },
+  });
+  useEffect(() => {
+    let active = true;
+    if (!localStorage.getItem("token")) {
+      navigate("/login", { replace: true });
+      return;
+    }
+    api
+      .get("/tasks", auth())
+      .then(({ data }) => {
+        if (active) setTasks(data.tasks.map(normalize));
+      })
+      .catch((err) => {
+        if (!active) return;
+        if (err.response?.status === 401) {
+          localStorage.removeItem("token");
+          localStorage.removeItem("user");
+          navigate("/login", { replace: true });
+        } else setError(err.response?.data?.message || "Could not load tasks.");
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [navigate]);
+  const updateStatus = async (id, status) => {
+    if (busy) return;
+    setBusy(true);
+    setError("");
     try {
-      setTasks(saveTasks(next));
-      setError("");
-    } catch {
-      setError("Could not save changes.");
+      const { data } = await api.patch(`/tasks/${id}`, { status }, auth());
+      setTasks((old) =>
+        old.map((t) => (t.id === id ? normalize(data.task) : t)),
+      );
+    } catch (err) {
+      if (err.response?.status === 401) logout();
+      else setError(err.response?.data?.message || "Could not update task.");
+    } finally {
+      setBusy(false);
+    }
+  };
+  const deleteTask = async (id) => {
+    if (busy || !window.confirm("Delete this task?")) return;
+    setBusy(true);
+    setError("");
+    try {
+      await api.delete(`/tasks/${id}`, auth());
+      setTasks((old) => old.filter((t) => t.id !== id));
+    } catch (err) {
+      if (err.response?.status === 401) logout();
+      else setError(err.response?.data?.message || "Could not delete task.");
+    } finally {
+      setBusy(false);
     }
   };
   const today = dateKey(new Date());
@@ -106,13 +171,8 @@ export default function Dashboard() {
                 <select
                   aria-label={"Status for " + t.taskTitle}
                   value={t.status}
-                  onChange={(e) =>
-                    update(
-                      tasks.map((x) =>
-                        x.id === t.id ? { ...x, status: e.target.value } : x,
-                      ),
-                    )
-                  }
+                  disabled={busy}
+                  onChange={(e) => updateStatus(t.id, e.target.value)}
                 >
                   {statuses.map((s) => (
                     <option key={s}>{s}</option>
@@ -122,10 +182,8 @@ export default function Dashboard() {
               <td>
                 <button
                   aria-label={"Delete " + t.taskTitle}
-                  onClick={() => {
-                    if (window.confirm("Delete this task?"))
-                      update(tasks.filter((x) => x.id !== t.id));
-                  }}
+                  disabled={busy}
+                  onClick={() => deleteTask(t.id)}
                 >
                   <Trash2 size={17} />
                 </button>
@@ -134,7 +192,7 @@ export default function Dashboard() {
           ))}
         </tbody>
       </table>
-      {!rows.length && (
+      {!loading && !rows.length && (
         <p className="pw-empty">
           No matching tasks. Create a task to get started.
         </p>
@@ -234,7 +292,7 @@ export default function Dashboard() {
           ))}
         </nav>
         <div className="pw-sidebar-bottom">
-          <button onClick={() => navigate("/login")}>
+          <button onClick={logout}>
             <LogOut size={19} />
             <span>Back to login</span>
           </button>
@@ -266,6 +324,7 @@ export default function Dashboard() {
           </Link>
         </header>
         {error && <p role="alert">{error}</p>}
+        {loading && <p role="status">Loading tasks...</p>}
         <div className="pw-heading">
           <div className="pw-orbit" aria-hidden="true" />
           <div className="pw-heading-copy">
@@ -288,7 +347,7 @@ export default function Dashboard() {
             {reports}
             <section className="pw-card">
               <h2>Recent tasks</h2>
-              {table([...tasks].reverse().slice(0, 5))}
+              {table(tasks.slice(0, 5))}
             </section>
             <section className="pw-card">
               <h2>Kanban board</h2>
@@ -474,7 +533,8 @@ export default function Dashboard() {
           <section className="pw-card">
             <h2>Workspace settings</h2>
             <p>
-              Local demo workspace. Tasks and events are stored in this browser.
+              Tasks are stored in MongoDB. Calendar events are stored in this
+              browser.
             </p>
             <button
               className="pw-secondary"
