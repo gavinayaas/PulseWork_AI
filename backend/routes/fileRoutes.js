@@ -1,47 +1,79 @@
 const express = require("express");
 const multer = require("multer");
-const path = require("path");
-const fs = require("fs");
+const cloudinary = require("../config/cloudinary");
+const { protect } = require("../middleware/authMiddleware");
 
 const router = express.Router();
 
-// Create uploads folder automatically
-const uploadDir = path.join(__dirname, "../uploads");
-
-fs.mkdirSync(uploadDir, { recursive: true });
-
-// Configure file storage
-const storage = multer.diskStorage({
-  destination: function (req, file, cb) {
-    cb(null, uploadDir);
-  },
-
-  filename: function (req, file, cb) {
-    cb(null, Date.now() + "-" + path.basename(file.originalname));
-  },
-});
+// Temporary memory storage
+const storage = multer.memoryStorage();
 
 const upload = multer({
-  storage: storage,
+  storage,
   limits: {
     fileSize: 10 * 1024 * 1024,
   },
 });
 
-// File upload API
-router.post("/upload", upload.single("file"), (req, res) => {
-  if (!req.file) {
+// Upload file to Cloudinary
+router.post("/upload", protect, upload.single("file"), async (req, res) => {
+  try {
+    if (!req.file) {
+      return res.status(400).json({
+        success: false,
+        message: "Please select a file",
+      });
+    }
+
+    const result = await new Promise((resolve, reject) => {
+      const stream = cloudinary.uploader.upload_stream(
+        {
+          folder: `pulsework_ai/attachments/${req.user._id}`,
+          resource_type: "auto",
+          type: "authenticated",
+        },
+        (error, result) => {
+          if (error) {
+            reject(error);
+          } else {
+            resolve(result);
+          }
+        },
+      );
+
+      stream.end(req.file.buffer);
+    });
+
+    res.status(201).json({
+      success: true,
+      message: "File uploaded to Cloudinary successfully",
+      file: result.public_id,
+      name: req.file.originalname,
+      url: result.secure_url,
+      publicId: result.public_id,
+      resourceType: result.resource_type,
+      size: req.file.size,
+    });
+  } catch (error) {
+    console.error("Cloudinary upload error:", error.message);
+
+    res.status(500).json({
+      success: false,
+      message: "File upload failed",
+    });
+  }
+});
+
+// Handle Multer errors
+router.use((error, req, res, next) => {
+  if (error instanceof multer.MulterError) {
     return res.status(400).json({
-      message: "Please select a file",
+      success: false,
+      message: error.message,
     });
   }
 
-  res.status(201).json({
-    success: true,
-    message: "File uploaded successfully",
-    file: req.file.filename,
-    size: req.file.size,
-  });
+  next(error);
 });
 
 module.exports = router;

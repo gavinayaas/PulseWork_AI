@@ -84,6 +84,9 @@ export default function CreateTask() {
           name: file.name,
           filename: uploadResponse.data.file,
           size: uploadResponse.data.size,
+          url: uploadResponse.data.url,
+          publicId: uploadResponse.data.publicId,
+          resourceType: uploadResponse.data.resourceType,
         });
       }
 

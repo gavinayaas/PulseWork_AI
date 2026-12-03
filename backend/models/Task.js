@@ -90,6 +90,9 @@ const taskSchema = new mongoose.Schema(
         filename: String,
         size: Number,
         path: String,
+        url: String,
+        publicId: String,
+        resourceType: String,
       },
     ],
 
