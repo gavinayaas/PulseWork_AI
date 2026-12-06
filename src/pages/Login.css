@@ -446,3 +446,5 @@
     transition: none !important;
   }
 }
+
+.pw-role{width:100%;padding:12px;border:1px solid #8ba58d;border-radius:10px;background:#f6f5ed;color:#24382d;margin-bottom:16px;}

@@ -2,6 +2,9 @@ const mongoose = require("mongoose");
 
 const taskSchema = new mongoose.Schema(
   {
+    workspace: { type: String, index: true },
+    assignedUser: { type: mongoose.Schema.Types.ObjectId, ref: "User" },
+    projectId: { type: mongoose.Schema.Types.ObjectId, ref: "Project" },
     taskTitle: {
       type: String,
       required: true,

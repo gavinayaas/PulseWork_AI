@@ -1,39 +1,4 @@
-const jwt = require("jsonwebtoken");
-const User = require("../models/User");
-
-const protect = async (req, res, next) => {
-  try {
-    const authorization = req.headers.authorization;
-
-    if (!authorization || !authorization.startsWith("Bearer ")) {
-      return res.status(401).json({
-        success: false,
-        message: "Access denied. No token provided",
-      });
-    }
-
-    const token = authorization.split(" ")[1];
-
-    const decoded = jwt.verify(token, process.env.JWT_SECRET);
-
-    const user = await User.findById(decoded.id).select("-password");
-
-    if (!user) {
-      return res.status(401).json({
-        success: false,
-        message: "User not found",
-      });
-    }
-
-    req.user = user;
-
-    next();
-  } catch (error) {
-    return res.status(401).json({
-      success: false,
-      message: "Invalid or expired token",
-    });
-  }
-};
-
-module.exports = { protect };
+const jwt=require('jsonwebtoken');const User=require('../models/User');
+const role=u=>['admin','manager'].includes(u.role)?'manager':'employee';
+const protect=async(req,res,next)=>{try{const token=req.cookies.pulseworkSession;const d=jwt.verify(token,process.env.ACCESS_TOKEN_SECRET,{algorithms:['HS256']});const u=await User.findById(d.id);if(!u||!u.active||u.tokenVersion!==d.v||!u.workspace)throw Error();req.user=u;req.role=role(u);next()}catch{res.status(401).json({success:false,message:'Session expired or account unavailable'})}};
+const authorize=(...roles)=>(req,res,next)=>roles.includes(req.role)?next():res.status(403).json({success:false,message:'Permission denied'});module.exports={protect,authorize,role};

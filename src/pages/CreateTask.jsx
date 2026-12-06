@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useForm } from "react-hook-form";
 import { Link, useNavigate } from "react-router-dom";
 import {
@@ -18,15 +18,25 @@ import "./Workspace.css";
 export default function CreateTask() {
   const navigate = useNavigate();
 
+  const [people,setPeople]=useState([]); const [projectList,setProjectList]=useState([]);
+  useEffect(()=>{api.get("/auth/me").then(({data})=>{if(data.user.role!=="manager")navigate("/dashboard");else return Promise.all([api.get("/admin/users"),api.get("/projects")]).then(([u,p])=>{setPeople(u.data.users.filter(x=>x.active));setProjectList(p.data.projects)})}).catch(()=>navigate("/login"));},[navigate]);
   const [subtasks, setSubtasks] = useState([]);
   const [files, setFiles] = useState([]);
   const [message, setMessage] = useState("");
   const [loading, setLoading] = useState(false);
 
+  // AI states — declare these only once
+  const [projectDescription, setProjectDescription] = useState("");
+  const [aiLoading, setAiLoading] = useState(false);
+  const [aiInformation, setAiInformation] = useState([]);
+  const [aiTasks, setAiTasks] = useState([]);
+  const [aiMessage, setAiMessage] = useState("");
+
   const {
     register,
     handleSubmit,
     watch,
+    setValue,
     formState: { errors },
   } = useForm({
     defaultValues: {
@@ -43,7 +53,64 @@ export default function CreateTask() {
       .split(",")
       .map((item) => item.trim())
       .filter(Boolean);
+  const generateAITasks = async () => {
+    if (!projectDescription.trim()) {
+      setAiMessage("Enter a project description first.");
+      return;
+    }
 
+    const token = localStorage.getItem("token");
+
+
+    try {
+      setAiLoading(true);
+      setAiMessage("");
+      setAiTasks([]);
+      setAiInformation([]);
+
+      const { data } = await api.post(
+        "/ai/generate-tasks",
+        {
+          projectDescription,
+          taskCount: 5,
+        },
+        {
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        },
+      );
+
+      setAiInformation(data.information || []);
+      setAiTasks(data.tasks || []);
+      setAiMessage("AI generated successfully!");
+    } catch (error) {
+      console.error("AI generation error:", error);
+
+      setAiMessage(
+        error.response?.data?.message ||
+          "Unable to generate tasks. Please try again.",
+      );
+    } finally {
+      setAiLoading(false);
+    }
+  };
+
+  const useGeneratedTask = (task) => {
+    setValue("taskTitle", task.title || "");
+    setValue("description", task.description || "");
+    setValue("priority", task.priority || "Medium");
+
+    const hours = Number(
+      String(task.estimatedDuration || "").match(/[\d.]+/)?.[0] || 0,
+    );
+
+    setValue("estimatedHours", hours);
+
+    setMessage(
+      "AI task added to the form. Complete the remaining required fields.",
+    );
+  };
   // Create task in MongoDB
   const submit = async (data) => {
     if (loading) return;
@@ -52,10 +119,6 @@ export default function CreateTask() {
 
     const token = localStorage.getItem("token");
 
-    if (!token) {
-      setMessage("Please sign in before creating a task.");
-      return;
-    }
 
     if (files.some((file) => file.size > 10 * 1024 * 1024)) {
       setMessage("Each attachment must be below 10 MB.");
@@ -184,6 +247,81 @@ export default function CreateTask() {
         </header>
 
         <form onSubmit={handleSubmit(submit)} className="pw-form-grid">
+          <section className="pw-card pw-ai-generator">
+            <h2>
+              <Sparkles size={20} /> AI Task Generator
+            </h2>
+
+            <p>
+              Describe your project and let AI identify important keywords and
+              create actionable tasks.
+            </p>
+
+            <label className="pw-field">
+              Project description
+              <textarea
+                rows={5}
+                placeholder="Example: Develop an online food delivery platform using MERN stack..."
+                value={projectDescription}
+                onChange={(e) => setProjectDescription(e.target.value)}
+              />
+            </label>
+
+            <button
+              type="button"
+              className="pw-primary"
+              onClick={generateAITasks}
+              disabled={aiLoading}
+            >
+              <Sparkles size={17} />
+              {aiLoading ? "Generating..." : "Generate with AI"}
+            </button>
+
+            {aiMessage && (
+              <p role="status" className="pw-ai-message">
+                {aiMessage}
+              </p>
+            )}
+
+            {aiInformation.length > 0 && (
+              <div className="pw-ai-information">
+                <h3>Project Information</h3>
+
+                <div className="pw-ai-keywords">
+                  {aiInformation.map((word, index) => (
+                    <span key={index}>{word}</span>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {aiTasks.length > 0 && (
+              <div className="pw-ai-results">
+                <h3>AI Generated Tasks</h3>
+
+                {aiTasks.map((task, index) => (
+                  <article className="pw-ai-task" key={index}>
+                    <h4>{task.title}</h4>
+
+                    <p>{task.description}</p>
+
+                    <div className="pw-ai-meta">
+                      <span>Priority: {task.priority}</span>
+                      <span>Duration: {task.estimatedDuration}</span>
+                    </div>
+
+                    <button
+                      type="button"
+                      className="pw-secondary"
+                      onClick={() => useGeneratedTask(task)}
+                    >
+                      Use this task
+                    </button>
+                  </article>
+                ))}
+              </div>
+            )}
+          </section>
           <section className="pw-card">
             <h2>
               <ClipboardList size={20} /> Task details
@@ -212,14 +350,9 @@ export default function CreateTask() {
             </label>
 
             <div className="pw-two">
-              {select("project", "Project", ["Personal", ...projects])}
+              <label className="pw-field">Project<select required {...register("projectId",{required:true})}><option value="">Select project</option>{projectList.map(p=><option key={p._id} value={p._id}>{p.name}</option>)}</select></label>
 
-              {field("assignedEmployee", "Assigned employee *", {
-                placeholder: "Employee name",
-                rules: {
-                  required: "Enter employee name",
-                },
-              })}
+              <label className="pw-field">Assigned employee<select required {...register("assignedUser",{required:true})}><option value="">Select employee</option>{people.map(p=><option key={p._id} value={p._id}>{p.name}</option>)}</select></label>
             </div>
 
             {field("tags", "Tags", {

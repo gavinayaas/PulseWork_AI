@@ -1,16 +1,4 @@
-# React + Vite
+# Pulsework AI
+Node 22.13+ recommended. Install with `npm install` in root and backend. Copy backend/.env.example to backend/.env, fill values. Run `npm run bootstrap-manager` once in backend to create a new workspace manager, then remove MANAGER_PASSWORD from .env. Run `npm run dev` in backend and root in separate terminals. Open localhost:5173. Manager creates project and employee invitation in Team. Employee registers with invitation and profile, then manager assigns task. Employee can change status only. Login uses HttpOnly cookie, 30 minute expiry, logout revokes all sessions for account. Postman login requires role and cookie jar, not Bearer. Production requires HTTPS, NODE_ENV=production, same-site frontend/API (prefer reverse proxy /api), FRONTEND_URL exact origin. Never commit secrets.
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
-
-Currently, two official plugins are available:
-
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
-
-## React Compiler
-
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
-
-## Expanding the ESLint configuration
-
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+Existing accounts/tasks without workspace and assignment IDs are intentionally excluded. Use a fresh database or explicitly migrate records after backing up; no automatic migration. Manager removal of employee deactivates account. Calendar notes remain local. AI optional. Attachments limited to declared JPEG/PNG/PDF MIME types, 10 MB; content inspection and orphan cleanup not implemented. Signed download requires Cloudinary configuration and live testing. Dashboard currently loads first 100 tasks; API supports pagination. Password recovery not implemented in this version. No live database, Cloudinary or Gemini tests performed. Backend syntax and frontend JSX parsing checked; full dependency installation/build not verified. Do not treat as production security certification.

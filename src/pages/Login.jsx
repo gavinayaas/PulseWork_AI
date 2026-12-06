@@ -20,6 +20,7 @@ export default function Login() {
   const navigate = useNavigate();
 
   const [showPassword, setShowPassword] = useState(false);
+  const [role,setRole]=useState("employee");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
@@ -49,14 +50,15 @@ export default function Login() {
       const response = await api.post("/auth/login", {
         email: email.trim().toLowerCase(),
         password: password,
+        role,
       });
 
-      if (response.data.success && response.data.token) {
+      if (response.data.success) {
         // Store JWT token
-        localStorage.setItem("token", response.data.token);
+        localStorage.removeItem("token");
 
         // Store logged-in user details
-        localStorage.setItem("user", JSON.stringify(response.data.user));
+        sessionStorage.setItem("user", JSON.stringify(response.data.user));
 
         // Navigate only after successful authentication
         navigate("/dashboard", { replace: true });
@@ -148,6 +150,7 @@ export default function Login() {
           <p className="sl-description">Sign in to your Pulsework workspace.</p>
 
           <form onSubmit={handleLogin} noValidate>
+<label>Sign in as</label><select className="pw-role" value={role} onChange={e=>setRole(e.target.value)}><option value="employee">Employee</option><option value="manager">Manager</option></select>
             <label htmlFor="login-email">Email address</label>
 
             <div className="sl-input">
@@ -206,7 +209,7 @@ export default function Login() {
               <button
                 type="button"
                 onClick={() => {
-                  setError("Password recovery will be added next.");
+                  setError("Contact your workspace manager for account recovery.");
                 }}
               >
                 Forgot password?

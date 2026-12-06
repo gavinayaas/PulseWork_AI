@@ -22,6 +22,7 @@ import {
 import { statuses } from "./taskStore";
 import api from "../lib/axios";
 import "./Dashboard.css";
+import Management from "./Management";
 const menu = [
   ["Overview", LayoutDashboard],
   ["Projects", Layers],
@@ -36,6 +37,7 @@ const dateKey = (d) =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 export default function Dashboard() {
   const navigate = useNavigate();
+  const [role,setRole]=useState("");
   const [tasks, setTasks] = useState([]);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -60,7 +62,9 @@ export default function Dashboard() {
     dueDate: task.dueDate ? task.dueDate.slice(0, 10) : "",
     priority: task.priority || "Medium",
   });
-  const logout = () => {
+  const logout = async () => {
+    try { await api.post("/auth/logout"); } catch(e) { if(e.response?.status!==401){setError("Logout failed; retry.");return;} }
+    sessionStorage.removeItem("user");
     localStorage.removeItem("token");
     localStorage.removeItem("user");
     navigate("/login", { replace: true });
@@ -70,14 +74,10 @@ export default function Dashboard() {
   });
   useEffect(() => {
     let active = true;
-    if (!localStorage.getItem("token")) {
-      navigate("/login", { replace: true });
-      return;
-    }
-    api
-      .get("/tasks", auth())
+    api.get("/auth/me").then(({data})=>{if(active)setRole(data.user.role);return api.get("/tasks?limit=100")})
       .then(({ data }) => {
         if (active) setTasks(data.tasks.map(normalize));
+        if(active && data.total>100)setError("Showing first 100 tasks; use API pagination for remaining tasks.");
       })
       .catch((err) => {
         if (!active) return;
@@ -180,13 +180,15 @@ export default function Dashboard() {
                 </select>
               </td>
               <td>
-                <button
+                {role==='manager'&&<button onClick={async()=>{const title=prompt('Task title',t.taskTitle);if(!title)return;try{const {data}=await api.patch('/tasks/'+t.id,{taskTitle:title});setTasks(old=>old.map(x=>x.id===t.id?normalize(data.task):x))}catch(e){setError(e.response?.data?.message||'Edit failed')}}}>Edit</button>}
+                {role==='manager'&&<button
                   aria-label={"Delete " + t.taskTitle}
                   disabled={busy}
                   onClick={() => deleteTask(t.id)}
                 >
                   <Trash2 size={17} />
-                </button>
+                </button>}
+                {t.attachments?.map((a,i)=><button key={i} onClick={async()=>{try{const {data}=await api.get(`/files/view/${t.id}/${i}`);window.location.assign(data.url)}catch(e){setError(e.response?.data?.message||"Attachment unavailable")}}}>{a.name}</button>)}
               </td>
             </tr>
           ))}
@@ -279,7 +281,7 @@ export default function Dashboard() {
         </Link>
         <small>YOUR INTELLIGENT WORKSPACE</small>
         <nav>
-          {menu.map(([name, Icon]) => (
+          {menu.filter(([name])=>role==="manager"||name!=="Team").map(([name, Icon]) => (
             <button
               key={name}
               className={tab === name ? "active" : ""}
@@ -319,9 +321,9 @@ export default function Dashboard() {
               }}
             />
           </label>
-          <Link className="pw-primary" to="/create-task">
+          {role==="manager"&&<Link className="pw-primary" to="/create-task">
             <Plus size={18} /> Create task
-          </Link>
+          </Link>}
         </header>
         {error && <p role="alert">{error}</p>}
         {loading && <p role="status">Loading tasks...</p>}
@@ -387,7 +389,8 @@ export default function Dashboard() {
             {table()}
           </section>
         )}
-        {tab === "Projects" && (
+        {role==="manager"&&["Projects","Team"].includes(tab)&&<Management key={tab} kind={tab}/>}
+        {tab === "Projects" && role!=="manager" && (
           <div className="pw-stats">
             {groups.map((p) => {
               const a = tasks.filter((t) => t.project === p);
@@ -426,7 +429,7 @@ export default function Dashboard() {
             )}
           </section>
         )}
-        {tab === "Team" && (
+        {tab === "Team" && role!=="manager" && (
           <section className="pw-card">
             <h2>Assigned employees</h2>
             {[...new Set(tasks.map((t) => t.assignedEmployee))].map((n) => (

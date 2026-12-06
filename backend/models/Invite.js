@@ -1,0 +1,1 @@
+const m=require('mongoose'); module.exports=m.model('Invite',new m.Schema({workspace:String,email:String,hash:{type:String,unique:true},expires:Date,used:{type:Boolean,default:false}},{timestamps:true}));

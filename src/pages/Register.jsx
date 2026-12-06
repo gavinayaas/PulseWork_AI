@@ -1,336 +1,420 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import {
+  ArrowRight,
+  ArrowLeft,
+  Check,
+  ShieldCheck,
+  UserRound,
+  BriefcaseBusiness,
+  KeyRound,
   Eye,
   EyeOff,
-  ArrowRight,
-  CheckCircle2,
   Layers,
-  Users,
-  Zap,
 } from "lucide-react";
 import axios from "../lib/axios";
 import "./Register.css";
 
+const steps = ["Personal details", "Professional profile", "Account security"];
+const initial = {
+  name: "",
+  email: "",
+  phone: "",
+  dob: "",
+  address: "",
+  department: "",
+  designation: "",
+  experience: "0",
+  education: "",
+  skills: "",
+  previousEmployer: "",
+  invite: "",
+  password: "",
+  confirmPassword: "",
+};
 export default function Register() {
-  const [showPassword, setShowPassword] = useState(false);
-  const [showConfirm, setShowConfirm] = useState(false);
-
-  const [formData, setFormData] = useState({
-    name: "",
-    email: "",
-    password: "",
-    confirmPassword: "",
-  });
-
-  const [error, setError] = useState("");
-  const [success, setSuccess] = useState("");
-  const [loading, setLoading] = useState(false);
-
-  const p = formData.password;
-
+  const [data, setData] = useState(initial),
+    [step, setStep] = useState(0),
+    [error, setError] = useState(""),
+    [loading, setLoading] = useState(false),
+    [success, setSuccess] = useState(false),
+    [show, setShow] = useState(false),
+    [confirmShow, setConfirmShow] = useState(false);
+  const change = (e) => {
+    setData((d) => ({ ...d, [e.target.name]: e.target.value }));
+    setError("");
+  };
   const rules = [
-    p.length >= 8,
-    /[A-Z]/.test(p),
-    /[a-z]/.test(p),
-    /\d/.test(p),
-    /[^A-Za-z0-9\s]/.test(p),
+    data.password.length >= 8,
+    /[A-Z]/.test(data.password),
+    /[a-z]/.test(data.password),
+    /\d/.test(data.password),
+    /[^A-Za-z0-9\s]/.test(data.password),
   ];
-
   const score = rules.filter(Boolean).length;
-
-  const matches = !!formData.confirmPassword && p === formData.confirmPassword;
-
-  function handleChange(e) {
-    setFormData((prev) => ({
-      ...prev,
-      [e.target.name]: e.target.value,
-    }));
-
-    setError("");
-    setSuccess("");
-  }
-
-  async function handleRegister(e) {
+  const field = (name, label, placeholder, opts = {}) => (
+    <label
+      className={"on-field " + (opts.wide ? "on-wide" : "")}
+      htmlFor={"on-" + name}
+    >
+      <span>
+        {label}
+        {opts.optional ? <small> Optional</small> : <b> *</b>}
+      </span>
+      {opts.area ? (
+        <textarea
+          id={"on-" + name}
+          name={name}
+          value={data[name]}
+          onChange={change}
+          placeholder={placeholder}
+          required={!opts.optional}
+          maxLength={opts.maxLength}
+          rows={3}
+        />
+      ) : (
+        <input
+          id={"on-" + name}
+          name={name}
+          value={data[name]}
+          onChange={change}
+          placeholder={placeholder}
+          required={!opts.optional}
+          type={opts.type || "text"}
+          maxLength={opts.maxLength}
+          min={opts.min}
+          max={opts.max}
+          step={opts.step}
+          autoComplete={opts.autoComplete}
+        />
+      )}
+    </label>
+  );
+  async function submit(e) {
     e.preventDefault();
-
     if (loading) return;
-
     setError("");
-    setSuccess("");
-
-    // Validate full name
-    if (formData.name.trim().length < 2) {
-      return setError("Please enter your full name.");
+    if (step === 0) {
+      if (
+        data.name.trim().length < 2 ||
+        !data.phone.trim() ||
+        !data.address.trim()
+      )
+        return setError("Please complete your personal details.");
+      setStep(1);
+      return;
     }
-
-    // Validate email
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(formData.email.trim())) {
-      return setError("Please enter a valid email address.");
+    if (step === 1) {
+      if (
+        !data.department.trim() ||
+        !data.designation.trim() ||
+        !data.education.trim()
+      )
+        return setError("Please complete your professional details.");
+      setStep(2);
+      return;
     }
-
-    // Validate password
-    if (score !== 5) {
-      return setError(
-        "Password must contain at least 8 characters, uppercase, lowercase, number and special character.",
-      );
-    }
-
-    if (new TextEncoder().encode(p).length > 72) {
-      return setError("Password is too long.");
-    }
-
-    if (!matches) {
+    if (!data.invite.trim())
+      return setError("Enter the invitation code from your manager.");
+    if (score !== 5 || new TextEncoder().encode(data.password).length > 72)
+      return setError("Use a strong password of 8–72 bytes.");
+    if (data.password !== data.confirmPassword)
       return setError("Passwords do not match.");
-    }
-
     try {
       setLoading(true);
-
-      // Send registration details to backend
-      const response = await axios.post("/auth/register", {
-        name: formData.name.trim(),
-        email: formData.email.trim().toLowerCase(),
-        password: formData.password,
+      const {
+        name,
+        email,
+        password,
+        invite,
+        phone,
+        address,
+        dob,
+        department,
+        designation,
+        experience,
+        education,
+        skills,
+        previousEmployer,
+      } = data;
+      const res = await axios.post("/auth/register", {
+        name: name.trim(),
+        email: email.trim().toLowerCase(),
+        password,
+        invite: invite.trim(),
+        profile: {
+          phone: phone.trim(),
+          address: address.trim(),
+          dob,
+          department: department.trim(),
+          designation: designation.trim(),
+          experience: Number(experience),
+          education: education.trim(),
+          skills: skills.trim(),
+          previousEmployer: previousEmployer.trim(),
+        },
       });
-
-      if (response.data.success) {
-        setSuccess("Account created successfully! You can now sign in.");
-
-        // Clear form after successful registration
-        setFormData({
-          name: "",
-          email: "",
-          password: "",
-          confirmPassword: "",
-        });
-      }
+      if (res.data.success) {
+        setSuccess(true);
+        setData(initial);
+      } else setError("Registration failed. Please try again.");
     } catch (err) {
       setError(
         err.response?.data?.message ||
-          "Unable to register. Please check your backend connection.",
+          "Unable to register. Check your backend connection.",
       );
     } finally {
       setLoading(false);
     }
   }
-
+  const passwordField = (name, label, visible, toggle) => (
+    <label className="on-field on-wide">
+      <span>
+        {label} <b>*</b>
+      </span>
+      <div className="on-password">
+        <input
+          name={name}
+          type={visible ? "text" : "password"}
+          autoComplete="new-password"
+          required
+          value={data[name]}
+          onChange={change}
+          placeholder="Enter password"
+        />
+        <button
+          type="button"
+          aria-label={visible ? "Hide password" : "Show password"}
+          onClick={toggle}
+        >
+          {visible ? <EyeOff size={19} /> : <Eye size={19} />}
+        </button>
+      </div>
+    </label>
+  );
   return (
-    <main className="sage-reg">
-      <div className="sr-mesh" aria-hidden="true" />
-
-      <header className="sr-header">
-        <Link to="/" className="sr-brand">
+    <main className="on-page">
+      <header className="on-header">
+        <Link to="/" className="on-brand">
           pulsework<span>.</span>
         </Link>
-
-        <Link to="/login" className="sr-login">
+        <Link to="/login">
           Already a member? <strong>Sign in ↗</strong>
         </Link>
       </header>
-
-      <div className="sr-layout">
-        <section className="sr-story">
-          <span className="sr-kicker">
-            <i /> A BETTER WAY TO WORK
-          </span>
-
+      <div className="on-layout">
+        <aside className="on-story">
+          <div className="on-emblem">
+            <Layers size={32} />
+          </div>
+          <span className="on-kicker">PEOPLE · PURPOSE · PROGRESS</span>
           <h1>
-            Good things
+            Great work
             <br />
-            grow <em>together.</em>
+            starts with <em>you.</em>
           </h1>
-
           <p>
-            Give your ideas room to grow. Bring your people, projects and plans
-            into one beautifully organized workspace.
+            Join your team and build a workspace where meaningful progress
+            happens every day.
           </p>
-
-          <div className="sr-art" aria-hidden="true">
-            <div className="sr-orbit sr-o1" />
-            <div className="sr-orbit sr-o2" />
-            <div className="sr-orbit sr-o3" />
-
-            <div className="sr-core">
-              <Layers size={46} />
-              <span>YOUR WORKSPACE</span>
-            </div>
-
-            <div className="sr-float sr-f1">
-              <CheckCircle2 />
-              <div>
-                <strong>Make progress</strong>
-                <small>One task at a time</small>
-              </div>
-            </div>
-
-            <div className="sr-float sr-f2">
-              <Users />
-              <div>
-                <strong>Work together</strong>
-                <small>Stay connected</small>
-              </div>
-            </div>
-
-            <div className="sr-float sr-f3">
-              <Zap />
-              <div>
-                <strong>Find your flow</strong>
-                <small>Focus on what matters</small>
-              </div>
-            </div>
+          <div className="on-roadmap">
+            {steps.map((s, i) => {
+              const Icon = [UserRound, BriefcaseBusiness, KeyRound][i];
+              return (
+                <div key={s} className={i === step ? "active" : ""}>
+                  <span>
+                    {i < step ? <Check size={19} /> : <Icon size={19} />}
+                  </span>
+                  <div>
+                    <small>STEP 0{i + 1}</small>
+                    <strong>{s}</strong>
+                  </div>
+                </div>
+              );
+            })}
           </div>
-
-          <div className="sr-footnote">
-            01 / PLAN &nbsp; — &nbsp; 02 / CONNECT &nbsp; — &nbsp; 03 / GROW
+          <div className="on-trust">
+            <ShieldCheck size={20} /> Invitation-only employee onboarding
           </div>
-        </section>
-
-        <section className="sr-card">
-          <span className="sr-kicker">LET'S GET STARTED</span>
-
-          <h2>Create account</h2>
-
-          <p className="sr-sub">Your next great project starts here.</p>
-
-          <form onSubmit={handleRegister}>
-            <div className="sr-field">
-              <label htmlFor="register-name">Full name</label>
-
-              <input
-                id="register-name"
-                name="name"
-                autoComplete="name"
-                placeholder="Enter your full name"
-                value={formData.name}
-                onChange={handleChange}
-                required
-                disabled={loading}
-              />
+        </aside>
+        <section className="on-card">
+          {success ? (
+            <div className="on-success">
+              <Check size={48} />
+              <h2>You're all set.</h2>
+              <p>Your employee account has been created successfully.</p>
+              <Link className="on-primary" to="/login">
+                Sign in <ArrowRight size={19} />
+              </Link>
             </div>
-
-            <div className="sr-field">
-              <label htmlFor="register-email">Email address</label>
-
-              <input
-                id="register-email"
-                type="email"
-                name="email"
-                autoComplete="email"
-                placeholder="Enter your email"
-                value={formData.email}
-                onChange={handleChange}
-                required
-                disabled={loading}
-              />
-            </div>
-
-            <div className="sr-field">
-              <label htmlFor="register-password">Password</label>
-
-              <div className="sr-password">
-                <input
-                  id="register-password"
-                  name="password"
-                  autoComplete="new-password"
-                  type={showPassword ? "text" : "password"}
-                  placeholder="Create a strong password"
-                  value={p}
-                  onChange={handleChange}
-                  required
-                  disabled={loading}
-                />
-
-                <button
-                  type="button"
-                  aria-label={showPassword ? "Hide password" : "Show password"}
-                  onClick={() => setShowPassword(!showPassword)}
-                >
-                  {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
-                </button>
+          ) : (
+            <>
+              <div className="on-top">
+                <span className="on-kicker">EMPLOYEE ONBOARDING</span>
+                <span>0{step + 1} / 03</span>
               </div>
-
-              <div className="sr-meter" aria-hidden="true">
-                {rules.map((_, i) => (
-                  <span key={i} className={i < score ? "filled" : ""} />
+              <div className="on-progress">
+                {steps.map((s, i) => (
+                  <i key={s} className={i <= step ? "active" : ""} />
                 ))}
               </div>
-
-              <small className="sr-hint">
-                {p ? `Password requirements met: ${score}/5. ` : ""}
-                8+ characters, uppercase, lowercase, number and symbol.
-              </small>
-            </div>
-
-            <div className="sr-field">
-              <label htmlFor="register-confirm">Confirm password</label>
-
-              <div className="sr-password">
-                <input
-                  id="register-confirm"
-                  name="confirmPassword"
-                  autoComplete="new-password"
-                  type={showConfirm ? "text" : "password"}
-                  placeholder="Re-enter your password"
-                  value={formData.confirmPassword}
-                  onChange={handleChange}
-                  required
-                  disabled={loading}
-                />
-
-                <button
-                  type="button"
-                  aria-label={
-                    showConfirm ? "Hide confirmation" : "Show confirmation"
-                  }
-                  onClick={() => setShowConfirm(!showConfirm)}
-                >
-                  {showConfirm ? <EyeOff size={18} /> : <Eye size={18} />}
-                </button>
-              </div>
-
-              {formData.confirmPassword && (
-                <small className={matches ? "sr-match" : "sr-mismatch"}>
-                  {matches ? "✓ Passwords match" : "Passwords do not match"}
-                </small>
-              )}
-            </div>
-
-            {error && (
-              <div role="alert" className="sr-message sr-mismatch">
-                {error}
-              </div>
-            )}
-
-            {success && (
-              <div role="status" className="sr-message sr-match">
-                {success}
-              </div>
-            )}
-
-            <button className="sr-submit" type="submit" disabled={loading}>
-              {loading ? (
-                "Creating account..."
-              ) : (
-                <>
-                  Create account <ArrowRight size={18} />
-                </>
-              )}
-            </button>
-          </form>
-
-          <p className="sr-switch">
-            Already have an account? <Link to="/login">Sign in</Link>
-          </p>
-
-          <Link className="sr-back" to="/">
-            ← Back to home
-          </Link>
+              <h2>{steps[step]}</h2>
+              <p className="on-sub">
+                {
+                  [
+                    "Tell us a little about yourself.",
+                    "Share your experience and expertise.",
+                    "Secure your account and join your workspace.",
+                  ][step]
+                }
+              </p>
+              <form onSubmit={submit}>
+                <fieldset disabled={loading} key={step} className="on-fields">
+                  {step === 0 ? (
+                    <>
+                      {field("name", "Full name", "Enter your full name", {
+                        maxLength: 50,
+                        autoComplete: "name",
+                      })}
+                      {field("email", "Work email", "you@example.com", {
+                        type: "email",
+                        maxLength: 254,
+                        autoComplete: "email",
+                      })}
+                      {field("phone", "Phone number", "+91 00000 00000", {
+                        type: "tel",
+                        maxLength: 30,
+                        autoComplete: "tel",
+                      })}
+                      {field("dob", "Date of birth", "", {
+                        type: "date",
+                        max: new Date().toISOString().slice(0, 10),
+                      })}
+                      {field(
+                        "address",
+                        "Residential address",
+                        "Street, city, state and postal code",
+                        { area: true, wide: true, maxLength: 500 },
+                      )}
+                    </>
+                  ) : step === 1 ? (
+                    <>
+                      {field("department", "Department", "e.g. Engineering", {
+                        maxLength: 200,
+                      })}
+                      {field(
+                        "designation",
+                        "Designation",
+                        "e.g. Software Developer",
+                        { maxLength: 200 },
+                      )}
+                      {field("experience", "Experience (years)", "0", {
+                        type: "number",
+                        min: 0,
+                        max: 80,
+                        step: 0.5,
+                      })}
+                      {field(
+                        "education",
+                        "Qualification",
+                        "e.g. B.E. Computer Science",
+                        { maxLength: 200 },
+                      )}
+                      {field(
+                        "previousEmployer",
+                        "Previous employer",
+                        "Company name",
+                        { wide: true, optional: true, maxLength: 200 },
+                      )}
+                      {field(
+                        "skills",
+                        "Technical skills",
+                        "React, Python, project management…",
+                        {
+                          area: true,
+                          wide: true,
+                          optional: true,
+                          maxLength: 1000,
+                        },
+                      )}
+                    </>
+                  ) : (
+                    <>
+                      {field(
+                        "invite",
+                        "Employee invitation code",
+                        "Paste the code from your manager",
+                        { wide: true, maxLength: 200 },
+                      )}
+                      {passwordField("password", "Password", show, () =>
+                        setShow((v) => !v),
+                      )}
+                      <div className="on-wide">
+                        <div className="on-meter">
+                          {rules.map((_, i) => (
+                            <i key={i} className={i < score ? "active" : ""} />
+                          ))}
+                        </div>
+                        <small className="on-hint">
+                          {score}/5 requirements met · 8+ characters, uppercase,
+                          lowercase, number and symbol.
+                        </small>
+                      </div>
+                      {passwordField(
+                        "confirmPassword",
+                        "Confirm password",
+                        confirmShow,
+                        () => setConfirmShow((v) => !v),
+                      )}
+                      {data.confirmPassword && (
+                        <small className="on-wide on-hint">
+                          {data.password === data.confirmPassword
+                            ? "Passwords match"
+                            : "Passwords do not match"}
+                        </small>
+                      )}
+                    </>
+                  )}
+                </fieldset>
+                {error && (
+                  <p role="alert" className="on-error">
+                    {error}
+                  </p>
+                )}
+                <div className="on-actions">
+                  {step > 0 && (
+                    <button
+                      type="button"
+                      className="on-back"
+                      disabled={loading}
+                      onClick={() => {
+                        setStep((s) => s - 1);
+                        setError("");
+                      }}
+                    >
+                      <ArrowLeft size={18} /> Back
+                    </button>
+                  )}
+                  <button
+                    className="on-primary"
+                    disabled={loading}
+                    type="submit"
+                  >
+                    {loading
+                      ? "Creating account…"
+                      : step === 2
+                        ? "Create employee account"
+                        : "Continue"}{" "}
+                    <ArrowRight size={19} />
+                  </button>
+                </div>
+              </form>
+            </>
+          )}
         </section>
       </div>
-
-      <footer className="sr-footer">
-        © 2026 Pulsework AI. All rights reserved.
+      <footer className="on-footer">
+        © 2026 Pulsework AI · Designed for meaningful progress.
       </footer>
     </main>
   );

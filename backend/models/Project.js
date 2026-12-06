@@ -1,0 +1,1 @@
+const m=require('mongoose'); module.exports=m.model('Project',new m.Schema({workspace:{type:String,required:true,index:true},name:{type:String,required:true},description:String,status:{type:String,default:'Active'}},{timestamps:true}));

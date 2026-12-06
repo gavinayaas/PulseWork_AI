@@ -1,9 +1,1 @@
-import axios from "axios";
-
-const API = axios.create({
-  baseURL: "http://localhost:5000/api",
-  headers: {
-    "Content-Type": "application/json",
-  },
-});
-export default API;
+import axios from 'axios';const api=axios.create({baseURL:import.meta.env.VITE_API_URL||'/api',withCredentials:true,timeout:60000});api.interceptors.request.use(c=>{delete c.headers.Authorization;return c});export default api;

@@ -301,3 +301,76 @@ body:has(.pw-create),
     transition: none !important;
   }
 }
+/* AI Task Generator */
+
+.pw-ai-generator {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.pw-ai-generator h2 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.pw-ai-generator h2 svg {
+  color: #ff695f;
+}
+
+.pw-ai-generator > p {
+  color: #aaa09a;
+}
+
+.pw-ai-keywords {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 9px;
+  margin-top: 12px;
+}
+
+.pw-ai-keywords span {
+  padding: 7px 13px;
+  border: 1px solid rgba(255, 105, 95, 0.3);
+  border-radius: 20px;
+  background: rgba(255, 105, 95, 0.1);
+  color: #ff9289;
+  font-size: 13px;
+}
+
+.pw-ai-results {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.pw-ai-task {
+  padding: 17px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.035);
+}
+
+.pw-ai-task h4 {
+  margin-bottom: 8px;
+}
+
+.pw-ai-task p {
+  color: #aaa09a;
+  line-height: 1.6;
+}
+
+.pw-ai-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 15px;
+  margin: 12px 0;
+  color: #ff9289;
+  font-size: 13px;
+}
+
+.pw-ai-message {
+  color: #ff9289;
+  font-size: 14px;
+}

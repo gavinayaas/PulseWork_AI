@@ -1,0 +1,1 @@
+const m=require('mongoose'); module.exports=m.model('Asset',new m.Schema({owner:String,workspace:String,publicId:String,resourceType:String,name:String,size:Number,url:String},{timestamps:true}));
