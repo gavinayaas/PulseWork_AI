@@ -21,6 +21,7 @@ import {
 } from "lucide-react";
 import { statuses } from "./taskStore";
 import api from "../lib/axios";
+import { socket } from "../lib/socket";
 import "./Dashboard.css";
 import Management from "./Management";
 const menu = [
@@ -37,7 +38,7 @@ const dateKey = (d) =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 export default function Dashboard() {
   const navigate = useNavigate();
-  const [role,setRole]=useState("");
+  const [role, setRole] = useState("");
   const [tasks, setTasks] = useState([]);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -63,7 +64,15 @@ export default function Dashboard() {
     priority: task.priority || "Medium",
   });
   const logout = async () => {
-    try { await api.post("/auth/logout"); } catch(e) { if(e.response?.status!==401){setError("Logout failed; retry.");return;} }
+    try {
+      await api.post("/auth/logout");
+    } catch (e) {
+      if (e.response?.status !== 401) {
+        setError("Logout failed; retry.");
+        return;
+      }
+    }
+    socket.disconnect();
     sessionStorage.removeItem("user");
     localStorage.removeItem("token");
     localStorage.removeItem("user");
@@ -74,24 +83,73 @@ export default function Dashboard() {
   });
   useEffect(() => {
     let active = true;
-    api.get("/auth/me").then(({data})=>{if(active)setRole(data.user.role);return api.get("/tasks?limit=100")})
+    let requestId = 0;
+
+    const handleUnauthorized = () => {
+      socket.disconnect();
+      sessionStorage.removeItem("user");
+      localStorage.removeItem("token");
+      localStorage.removeItem("user");
+      navigate("/login", { replace: true });
+    };
+
+    const refreshTasks = async () => {
+      const id = ++requestId;
+      try {
+        const { data } = await api.get("/tasks?limit=100");
+        if (!active || id !== requestId) return;
+        setTasks(data.tasks.map(normalize));
+        if (data.total > 100) {
+          setError(
+            "Showing first 100 tasks; use API pagination for remaining tasks.",
+          );
+        }
+      } catch (err) {
+        if (!active || id !== requestId) return;
+        if (err.response?.status === 401) handleUnauthorized();
+        else setError(err.response?.data?.message || "Could not load tasks.");
+      } finally {
+        if (active && id === requestId) setLoading(false);
+      }
+    };
+
+    const handleConnect = () => {
+      console.log("PulseWork real-time connected");
+      refreshTasks();
+    };
+    const handleDisconnect = (reason) =>
+      console.log("Socket disconnected:", reason);
+    const handleError = (err) =>
+      console.error("Socket connection error:", err.message);
+
+    socket.on("connect", handleConnect);
+    socket.on("disconnect", handleDisconnect);
+    socket.on("connect_error", handleError);
+    socket.on("tasks:changed", refreshTasks);
+
+    api
+      .get("/auth/me")
       .then(({ data }) => {
-        if (active) setTasks(data.tasks.map(normalize));
-        if(active && data.total>100)setError("Showing first 100 tasks; use API pagination for remaining tasks.");
+        if (!active) return;
+        setRole(data.user.role);
+        refreshTasks();
+        if (!socket.connected) socket.connect();
       })
       .catch((err) => {
         if (!active) return;
-        if (err.response?.status === 401) {
-          localStorage.removeItem("token");
-          localStorage.removeItem("user");
-          navigate("/login", { replace: true });
-        } else setError(err.response?.data?.message || "Could not load tasks.");
-      })
-      .finally(() => {
-        if (active) setLoading(false);
+        if (err.response?.status === 401) handleUnauthorized();
+        else
+          setError(err.response?.data?.message || "Could not load workspace.");
+        setLoading(false);
       });
+
     return () => {
       active = false;
+      socket.off("connect", handleConnect);
+      socket.off("disconnect", handleDisconnect);
+      socket.off("connect_error", handleError);
+      socket.off("tasks:changed", refreshTasks);
+      socket.disconnect();
     };
   }, [navigate]);
   const updateStatus = async (id, status) => {
@@ -180,15 +238,56 @@ export default function Dashboard() {
                 </select>
               </td>
               <td>
-                {role==='manager'&&<button onClick={async()=>{const title=prompt('Task title',t.taskTitle);if(!title)return;try{const {data}=await api.patch('/tasks/'+t.id,{taskTitle:title});setTasks(old=>old.map(x=>x.id===t.id?normalize(data.task):x))}catch(e){setError(e.response?.data?.message||'Edit failed')}}}>Edit</button>}
-                {role==='manager'&&<button
-                  aria-label={"Delete " + t.taskTitle}
-                  disabled={busy}
-                  onClick={() => deleteTask(t.id)}
-                >
-                  <Trash2 size={17} />
-                </button>}
-                {t.attachments?.map((a,i)=><button key={i} onClick={async()=>{try{const {data}=await api.get(`/files/view/${t.id}/${i}`);window.location.assign(data.url)}catch(e){setError(e.response?.data?.message||"Attachment unavailable")}}}>{a.name}</button>)}
+                {role === "manager" && (
+                  <button
+                    onClick={async () => {
+                      const title = prompt("Task title", t.taskTitle);
+                      if (!title) return;
+                      try {
+                        const { data } = await api.patch("/tasks/" + t.id, {
+                          taskTitle: title,
+                        });
+                        setTasks((old) =>
+                          old.map((x) =>
+                            x.id === t.id ? normalize(data.task) : x,
+                          ),
+                        );
+                      } catch (e) {
+                        setError(e.response?.data?.message || "Edit failed");
+                      }
+                    }}
+                  >
+                    Edit
+                  </button>
+                )}
+                {role === "manager" && (
+                  <button
+                    aria-label={"Delete " + t.taskTitle}
+                    disabled={busy}
+                    onClick={() => deleteTask(t.id)}
+                  >
+                    <Trash2 size={17} />
+                  </button>
+                )}
+                {t.attachments?.map((a, i) => (
+                  <button
+                    key={i}
+                    onClick={async () => {
+                      try {
+                        const { data } = await api.get(
+                          `/files/view/${t.id}/${i}`,
+                        );
+                        window.location.assign(data.url);
+                      } catch (e) {
+                        setError(
+                          e.response?.data?.message || "Attachment unavailable",
+                        );
+                      }
+                    }}
+                  >
+                    {a.name}
+                  </button>
+                ))}
               </td>
             </tr>
           ))}
@@ -281,17 +380,19 @@ export default function Dashboard() {
         </Link>
         <small>YOUR INTELLIGENT WORKSPACE</small>
         <nav>
-          {menu.filter(([name])=>role==="manager"||name!=="Team").map(([name, Icon]) => (
-            <button
-              key={name}
-              className={tab === name ? "active" : ""}
-              onClick={() => setTab(name)}
-              title={name}
-            >
-              <Icon size={19} />
-              <span>{name}</span>
-            </button>
-          ))}
+          {menu
+            .filter(([name]) => role === "manager" || name !== "Team")
+            .map(([name, Icon]) => (
+              <button
+                key={name}
+                className={tab === name ? "active" : ""}
+                onClick={() => setTab(name)}
+                title={name}
+              >
+                <Icon size={19} />
+                <span>{name}</span>
+              </button>
+            ))}
         </nav>
         <div className="pw-sidebar-bottom">
           <button onClick={logout}>
@@ -321,9 +422,11 @@ export default function Dashboard() {
               }}
             />
           </label>
-          {role==="manager"&&<Link className="pw-primary" to="/create-task">
-            <Plus size={18} /> Create task
-          </Link>}
+          {role === "manager" && (
+            <Link className="pw-primary" to="/create-task">
+              <Plus size={18} /> Create task
+            </Link>
+          )}
         </header>
         {error && <p role="alert">{error}</p>}
         {loading && <p role="status">Loading tasks...</p>}
@@ -389,8 +492,10 @@ export default function Dashboard() {
             {table()}
           </section>
         )}
-        {role==="manager"&&["Projects","Team"].includes(tab)&&<Management key={tab} kind={tab}/>}
-        {tab === "Projects" && role!=="manager" && (
+        {role === "manager" && ["Projects", "Team"].includes(tab) && (
+          <Management key={tab} kind={tab} />
+        )}
+        {tab === "Projects" && role !== "manager" && (
           <div className="pw-stats">
             {groups.map((p) => {
               const a = tasks.filter((t) => t.project === p);
@@ -429,7 +534,7 @@ export default function Dashboard() {
             )}
           </section>
         )}
-        {tab === "Team" && role!=="manager" && (
+        {tab === "Team" && role !== "manager" && (
           <section className="pw-card">
             <h2>Assigned employees</h2>
             {[...new Set(tasks.map((t) => t.assignedEmployee))].map((n) => (

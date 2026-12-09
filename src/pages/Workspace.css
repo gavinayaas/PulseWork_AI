@@ -374,3 +374,95 @@ body:has(.pw-create),
   color: #ff9289;
   font-size: 14px;
 }
+
+/* Balanced Create Task layout */
+.pw-create .pw-create-wrap {
+  max-width: 1280px;
+}
+.pw-create .pw-form-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 24px;
+}
+.pw-create .pw-ai-generator,
+.pw-create .pw-task-extras {
+  grid-column: 1 / -1;
+}
+.pw-create .pw-ai-generator {
+  gap: 12px;
+  background: linear-gradient(125deg, #fffefa, #eef3e9) !important;
+}
+.pw-create .pw-ai-generator > .pw-primary {
+  align-self: flex-end;
+  width: auto;
+}
+.pw-create .pw-ai-generator > .pw-field {
+  margin-bottom: 0;
+}
+.pw-create .pw-ai-generator textarea {
+  min-height: 110px;
+}
+.pw-create .pw-ai-generator h2 svg,
+.pw-create .pw-ai-message,
+.pw-create .pw-ai-meta {
+  color: var(--forest);
+}
+.pw-create .pw-ai-keywords span {
+  background: #e3ebdf;
+  border-color: #c5d5c2;
+  color: var(--forest);
+}
+.pw-create .pw-ai-results {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+  gap: 16px;
+}
+.pw-create .pw-ai-results > h3 {
+  grid-column: 1/-1;
+}
+.pw-create .pw-ai-task {
+  background: #fffefa;
+  border: 1px solid var(--sage);
+  overflow-wrap: anywhere;
+}
+.pw-create .pw-ai-task p {
+  color: var(--forest);
+}
+.pw-create .pw-task-details .pw-two {
+  grid-template-columns: 1fr;
+  gap: 0;
+}
+.pw-create .pw-field select,
+.pw-create .pw-field input,
+.pw-create .pw-field textarea {
+  min-width: 0;
+  max-width: 100%;
+  width: 100%;
+}
+.pw-create .pw-extras-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 24px;
+  align-items: start;
+}
+.pw-create .pw-extras-grid > * {
+  min-width: 0;
+}
+.pw-create .pw-extras-grid .pw-upload {
+  margin: 0;
+}
+.pw-create .pw-task-extras h3 {
+  margin: 0 0 14px;
+}
+.pw-create .pw-form-actions {
+  box-shadow: 0 8px 30px #24382d09;
+}
+@media (max-width: 900px) {
+  .pw-create .pw-form-grid,
+  .pw-create .pw-extras-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .pw-create .pw-ai-generator > .pw-primary {
+    width: 100%;
+  }
+}

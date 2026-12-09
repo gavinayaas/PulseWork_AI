@@ -18,8 +18,24 @@ import "./Workspace.css";
 export default function CreateTask() {
   const navigate = useNavigate();
 
-  const [people,setPeople]=useState([]); const [projectList,setProjectList]=useState([]);
-  useEffect(()=>{api.get("/auth/me").then(({data})=>{if(data.user.role!=="manager")navigate("/dashboard");else return Promise.all([api.get("/admin/users"),api.get("/projects")]).then(([u,p])=>{setPeople(u.data.users.filter(x=>x.active));setProjectList(p.data.projects)})}).catch(()=>navigate("/login"));},[navigate]);
+  const [people, setPeople] = useState([]);
+  const [projectList, setProjectList] = useState([]);
+  useEffect(() => {
+    api
+      .get("/auth/me")
+      .then(({ data }) => {
+        if (data.user.role !== "manager") navigate("/dashboard");
+        else
+          return Promise.all([
+            api.get("/admin/users"),
+            api.get("/projects"),
+          ]).then(([u, p]) => {
+            setPeople(u.data.users.filter((x) => x.active));
+            setProjectList(p.data.projects);
+          });
+      })
+      .catch(() => navigate("/login"));
+  }, [navigate]);
   const [subtasks, setSubtasks] = useState([]);
   const [files, setFiles] = useState([]);
   const [message, setMessage] = useState("");
@@ -60,7 +76,6 @@ export default function CreateTask() {
     }
 
     const token = localStorage.getItem("token");
-
 
     try {
       setAiLoading(true);
@@ -118,7 +133,6 @@ export default function CreateTask() {
     setMessage("");
 
     const token = localStorage.getItem("token");
-
 
     if (files.some((file) => file.size > 10 * 1024 * 1024)) {
       setMessage("Each attachment must be below 10 MB.");
@@ -322,7 +336,7 @@ export default function CreateTask() {
               </div>
             )}
           </section>
-          <section className="pw-card">
+          <section className="pw-card pw-task-details">
             <h2>
               <ClipboardList size={20} /> Task details
             </h2>
@@ -350,64 +364,37 @@ export default function CreateTask() {
             </label>
 
             <div className="pw-two">
-              <label className="pw-field">Project<select required {...register("projectId",{required:true})}><option value="">Select project</option>{projectList.map(p=><option key={p._id} value={p._id}>{p.name}</option>)}</select></label>
+              <label className="pw-field">
+                Project
+                <select required {...register("projectId", { required: true })}>
+                  <option value="">Select project</option>
+                  {projectList.map((p) => (
+                    <option key={p._id} value={p._id}>
+                      {p.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
 
-              <label className="pw-field">Assigned employee<select required {...register("assignedUser",{required:true})}><option value="">Select employee</option>{people.map(p=><option key={p._id} value={p._id}>{p.name}</option>)}</select></label>
+              <label className="pw-field">
+                Assigned employee
+                <select
+                  required
+                  {...register("assignedUser", { required: true })}
+                >
+                  <option value="">Select employee</option>
+                  {people.map((p) => (
+                    <option key={p._id} value={p._id}>
+                      {p.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
             </div>
 
             {field("tags", "Tags", {
               placeholder: "Design, sprint, frontend",
             })}
-
-            <h3>Subtasks</h3>
-
-            {subtasks.map((s, i) => (
-              <div className="pw-inline" key={i}>
-                <input
-                  aria-label={`Subtask ${i + 1}`}
-                  value={s}
-                  onChange={(e) =>
-                    setSubtasks((old) =>
-                      old.map((v, j) => (j === i ? e.target.value : v)),
-                    )
-                  }
-                />
-
-                <button
-                  type="button"
-                  aria-label="Remove subtask"
-                  onClick={() =>
-                    setSubtasks((old) => old.filter((_, j) => j !== i))
-                  }
-                >
-                  <Trash2 size={17} />
-                </button>
-              </div>
-            ))}
-
-            <button
-              type="button"
-              className="pw-secondary"
-              onClick={() => setSubtasks((old) => [...old, ""])}
-            >
-              <Plus size={16} /> Add subtask
-            </button>
-
-            <label className="pw-field pw-upload">
-              Attachments
-              <input
-                type="file"
-                multiple
-                disabled={loading}
-                onChange={(e) => setFiles(Array.from(e.target.files))}
-              />
-              <small>Upload attachments. Maximum 10 MB per file.</small>
-              {files.map((f, i) => (
-                <small key={`${f.name}-${i}`}>
-                  {f.name} — {(f.size / 1024).toFixed(1)} KB
-                </small>
-              ))}
-            </label>
           </section>
 
           <div className="pw-stack">
@@ -490,6 +477,64 @@ export default function CreateTask() {
               </p>
             </section>
           </div>
+
+          <section className="pw-card pw-task-extras">
+            <h2>
+              <Plus size={20} /> Subtasks & attachments
+            </h2>
+            <div className="pw-extras-grid">
+              <div>
+                <h3>Subtasks</h3>
+
+                {subtasks.map((s, i) => (
+                  <div className="pw-inline" key={i}>
+                    <input
+                      aria-label={`Subtask ${i + 1}`}
+                      value={s}
+                      onChange={(e) =>
+                        setSubtasks((old) =>
+                          old.map((v, j) => (j === i ? e.target.value : v)),
+                        )
+                      }
+                    />
+
+                    <button
+                      type="button"
+                      aria-label="Remove subtask"
+                      onClick={() =>
+                        setSubtasks((old) => old.filter((_, j) => j !== i))
+                      }
+                    >
+                      <Trash2 size={17} />
+                    </button>
+                  </div>
+                ))}
+
+                <button
+                  type="button"
+                  className="pw-secondary"
+                  onClick={() => setSubtasks((old) => [...old, ""])}
+                >
+                  <Plus size={16} /> Add subtask
+                </button>
+              </div>
+              <label className="pw-field pw-upload">
+                Attachments
+                <input
+                  type="file"
+                  multiple
+                  disabled={loading}
+                  onChange={(e) => setFiles(Array.from(e.target.files))}
+                />
+                <small>Upload attachments. Maximum 10 MB per file.</small>
+                {files.map((f, i) => (
+                  <small key={`${f.name}-${i}`}>
+                    {f.name} — {(f.size / 1024).toFixed(1)} KB
+                  </small>
+                ))}
+              </label>
+            </div>
+          </section>
 
           <div className="pw-form-actions">
             <Link className="pw-secondary" to="/dashboard">
