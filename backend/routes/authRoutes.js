@@ -18,7 +18,7 @@ const hash = (v) => crypto.createHash("sha256").update(v).digest("hex");
 const opts = {
   httpOnly: true,
   secure: process.env.NODE_ENV === "production",
-  sameSite: "strict",
+  sameSite: process.env.NODE_ENV === "production" ? "none" : "strict",
   path: "/api",
 };
 const view = (u) => ({
