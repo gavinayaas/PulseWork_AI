@@ -30,3 +30,16 @@ dist-ssr
 # Backend dependencies
 backend/node_modules/
 backend/uploads/
+
+# Environment variables
+.env
+.env.*
+!.env.example
+
+# Winston logs
+*.log
+backend/logs/
+
+# Dependencies
+node_modules/
+

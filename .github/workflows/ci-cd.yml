@@ -1,0 +1,165 @@
+﻿name: PulseWork AI CI-CD
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+
+  frontend-build:
+    name: Frontend Build
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+
+      - name: Install Frontend Dependencies
+        run: npm ci
+
+      - name: Build React Application
+        run: npm run build
+
+      - name: Upload Frontend Build
+        uses: actions/upload-artifact@v4
+        with:
+          name: frontend-build
+          path: dist/
+
+  backend-check:
+    name: Backend Validation
+    runs-on: ubuntu-latest
+
+    defaults:
+      run:
+        working-directory: backend
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+
+      - name: Install Backend Dependencies
+        run: npm ci
+
+      - name: Validate Backend Syntax
+        run: node --check server.js
+
+      - name: Verify Testing Dependencies
+        run: npm ls supertest winston
+
+
+  backend-testing:
+    name: Automated API Testing
+    runs-on: ubuntu-latest
+    needs: backend-check
+
+    services:
+      mongodb:
+        image: mongo:8.0
+        ports:
+          - 27017:27017
+        options: >-
+          --health-cmd "mongosh --eval 'db.adminCommand({ping:1})'"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    defaults:
+      run:
+        working-directory: backend
+
+    env:
+      PORT: 5000
+      NODE_ENV: test
+      FRONTEND_URL: http://localhost:5173
+      MONGODB_URI: mongodb://127.0.0.1:27017/pulsework_ci
+      ACCESS_TOKEN_SECRET: ci-only-testing-secret-not-for-production-2026
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+
+      - name: Install Dependencies
+        run: npm ci
+
+      - name: Start Backend Server
+        run: |
+          mkdir -p logs
+          nohup npm start > logs/server.log 2>&1 &
+
+      - name: Wait for Backend
+        run: |
+          for i in {1..30}; do
+            if curl --fail --silent http://localhost:5000/api/health; then
+              echo "Backend is ready"
+              exit 0
+            fi
+            sleep 2
+          done
+          cat logs/server.log
+          exit 1
+
+      - name: Execute Automated Test Cases
+        run: npm test
+
+      - name: Upload Winston Testing Logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: backend-testing-logs
+          path: backend/logs/
+          retention-days: 14
+
+
+  deploy:
+    name: Production Deployment
+    runs-on: ubuntu-latest
+
+    needs:
+      - frontend-build
+      - backend-check
+      - backend-testing
+
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+
+    steps:
+      - name: Deploy Backend to Render
+        env:
+          DEPLOY_HOOK: ${{ secrets.RENDER_DEPLOY_HOOK }}
+        run: |
+          curl --fail --silent --show-error --output /dev/null "$DEPLOY_HOOK"
+          echo "Render deployment requested"
+
+      - name: Deploy Frontend to Vercel
+        env:
+          DEPLOY_HOOK: ${{ secrets.VERCEL_DEPLOY_HOOK }}
+        run: |
+          curl --fail --silent --show-error --output /dev/null --request POST "$DEPLOY_HOOK"
+          echo "Vercel deployment requested"
+
